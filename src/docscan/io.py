@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from io import BytesIO
 from pathlib import Path
 from typing import Iterable
 
@@ -52,6 +53,25 @@ def read_image(image_path: str | Path) -> np.ndarray:
 
     # Fallback for formats that OpenCV cannot decode in this environment.
     return _read_with_pillow(path, context="Falha de leitura com OpenCV e PIL")
+
+
+def read_image_bytes(payload: bytes) -> np.ndarray:
+    if not payload:
+        raise ValueError("Arquivo de imagem vazio.")
+
+    buffer = np.frombuffer(payload, dtype=np.uint8)
+    image = cv2.imdecode(buffer, cv2.IMREAD_COLOR)
+    if image is not None:
+        return image
+
+    try:
+        with Image.open(BytesIO(payload)) as img:
+            rgb = img.convert("RGB")
+            arr = np.array(rgb)
+    except Exception as exc:
+        raise ValueError("Arquivo enviado não é uma imagem válida.") from exc
+
+    return cv2.cvtColor(arr, cv2.COLOR_RGB2BGR)
 
 
 def _read_with_pillow(path: Path, *, context: str) -> np.ndarray:

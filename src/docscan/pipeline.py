@@ -129,32 +129,19 @@ def orient_warped_upright(warped: np.ndarray, points: np.ndarray) -> tuple[np.nd
     return cv2.rotate(warped, cv2.ROTATE_90_COUNTERCLOCKWISE), "ccw"
 
 
-def process_document(
+def _process_document_array(
     *,
-    input_path: str | Path,
-    output_dir: str | Path,
-    prefix: str | None = None,
-    image_format: str = "jpg",
-    write_metrics_json: bool = False,
-    min_confidence: float = 0.55,
-) -> ProcessResult:
+    image: np.ndarray,
+    min_confidence: float,
+    include_overlay: bool,
+) -> tuple[np.ndarray | None, np.ndarray, np.ndarray, dict[str, Any]]:
     started = time.perf_counter()
+    _validate_input_image(image)
 
-    input_path = Path(input_path)
-    output_dir = Path(output_dir)
-    if prefix is None or not prefix.strip():
-        prefix = input_path.stem
-
-    original, converted_input_path, converted_input_format = _read_or_convert_input(
-        input_path=input_path,
-        output_dir=output_dir,
-    )
-    _validate_input_image(original)
-
-    artifacts = preprocess_for_detection(original)
+    artifacts = preprocess_for_detection(image)
     candidate, detection_mask = _select_document_candidate(
         artifacts=artifacts,
-        image_shape=original.shape,
+        image_shape=image.shape,
         min_area_ratio=0.08,
     )
 
@@ -165,12 +152,9 @@ def process_document(
         )
 
     points = order_points(candidate.points)
-    warped = warp_perspective(original, points)
+    warped = warp_perspective(image, points)
     warped, rotation_applied = orient_warped_upright(warped, points)
-
-    # The perspective-corrected image is already the document crop.
     cropped = warped.copy()
-    annotated = draw_document_overlay(original, points, confidence=candidate.confidence)
 
     elapsed_ms = (time.perf_counter() - started) * 1000.0
     metrics = _build_metrics(
@@ -180,12 +164,64 @@ def process_document(
         confidence=candidate.confidence,
         elapsed_ms=elapsed_ms,
     )
-    if converted_input_path is not None:
-        metrics["converted_input"] = str(converted_input_path)
-        metrics["converted_input_format"] = converted_input_format
     if detection_mask is not None:
         metrics["detection_mask"] = detection_mask
     metrics["rotation_applied"] = rotation_applied
+
+    annotated = None
+    if include_overlay:
+        annotated = draw_document_overlay(image, points, confidence=candidate.confidence)
+
+    return annotated, warped, cropped, metrics
+
+
+def process_document_image(
+    *,
+    image: np.ndarray,
+    min_confidence: float = 0.55,
+    grayscale: bool = True,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    _, _, cropped, metrics = _process_document_array(
+        image=image,
+        min_confidence=min_confidence,
+        include_overlay=False,
+    )
+
+    if grayscale:
+        return cv2.cvtColor(cropped, cv2.COLOR_BGR2GRAY), metrics
+
+    return cropped, metrics
+
+
+def process_document(
+    *,
+    input_path: str | Path,
+    output_dir: str | Path,
+    prefix: str | None = None,
+    image_format: str = "jpg",
+    write_metrics_json: bool = False,
+    min_confidence: float = 0.55,
+) -> ProcessResult:
+    input_path = Path(input_path)
+    output_dir = Path(output_dir)
+    if prefix is None or not prefix.strip():
+        prefix = input_path.stem
+
+    original, converted_input_path, converted_input_format = _read_or_convert_input(
+        input_path=input_path,
+        output_dir=output_dir,
+    )
+    annotated, warped, cropped, metrics = _process_document_array(
+        image=original,
+        min_confidence=min_confidence,
+        include_overlay=True,
+    )
+    if annotated is None:
+        raise RuntimeError("Falha interna ao gerar anotação de saída.")
+
+    if converted_input_path is not None:
+        metrics["converted_input"] = str(converted_input_path)
+        metrics["converted_input_format"] = converted_input_format
 
     annotated_path = save_image(
         annotated,

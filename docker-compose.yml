@@ -1,0 +1,9 @@
+services:
+  docscan-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: docscan-api
+    ports:
+      - "8000:8000"
+    restart: unless-stopped

@@ -1,0 +1,9 @@
+.git
+.gitignore
+.pytest_cache
+env
+asset_test
+docs
+tests
+__pycache__
+*.pyc

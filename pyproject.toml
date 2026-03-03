@@ -9,20 +9,24 @@ description = "Document perspective correction and cropping with OpenCV"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+  "fastapi>=0.116.0",
   "numpy>=2.0.0",
-  "opencv-python>=4.10.0",
+  "opencv-python-headless>=4.10.0",
   "Pillow>=10.4.0",
   "pillow-heif>=0.18.0",
+  "python-multipart>=0.0.20",
+  "uvicorn>=0.30.0",
 ]
 
 [project.optional-dependencies]
 dev = [
+  "httpx>=0.28.0",
   "pytest>=8.2.0",
 ]
 
 [project.scripts]
 docscan = "docscan.cli:main"
-docscan-gui = "docscan.gui:main"
+docscan-api = "docscan.api:run"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

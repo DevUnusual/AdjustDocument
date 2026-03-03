@@ -1,6 +1,6 @@
 # docscan
 
-Ferramenta em Python + OpenCV para detectar 1 documento principal na imagem, corrigir perspectiva e gerar recorte.
+Serviço de processamento de imagem em Python + OpenCV para detectar 1 documento principal, corrigir perspectiva e gerar recorte final.
 
 ## Instalação
 
@@ -10,7 +10,7 @@ source env/bin/activate
 pip install -e '.[dev]'
 ```
 
-## Uso via CLI
+## Uso via CLI (artefatos em disco)
 
 ```bash
 python -m docscan.cli --input /caminho/foto.heic --output-dir ./out --prefix doc1 --format jpg --json
@@ -32,25 +32,44 @@ Saídas:
 
 Sem `--json`, a CLI imprime um log técnico no `stderr` com `confidence`, `area_ratio`, `aspect_ratio`, `angle_degrees` e `processing_ms`.
 
-## Uso via GUI (Tkinter)
+## Uso via API REST (retorno em escala de cinza)
 
 ```bash
-python -m docscan.gui
+uvicorn docscan.api:app --host 0.0.0.0 --port 8000
 ```
 
-A GUI permite:
-- selecionar imagem de entrada (incluindo HEIC),
-- listar e selecionar imagens da pasta `asset_test`,
-- escolher pasta de saída,
-- salvar saídas em `jpg` na GUI (sem seletor manual de formato),
-- converter entrada automaticamente (tentativa `png` e fallback para `jpg` em caso de falha),
-- aplicar rotação automática após a correção de perspectiva para manter o documento em orientação vertical,
-- ampliar a visualização com zoom e rolagem, com `Ajustar a janela` para ver a imagem inteira por padrão,
-- visualizar abas com `Cantos`, `Area de Recorte` e etapas de pre-processamento (`threshold`, `otsu`, `otsu+abertura`, `bordas`, `mascara final`),
-- executar o mesmo pipeline usado na CLI.
+### Endpoint
+
+- `GET /health`
+- `POST /v1/process?format=jpg&min_confidence=0.55`
+
+`POST /v1/process` recebe `multipart/form-data` com o campo `file` e retorna diretamente a imagem final em grayscale (`image/jpeg` ou `image/png`).
+
+Exemplo com `curl`:
+
+```bash
+curl -X POST "http://localhost:8000/v1/process?format=jpg&min_confidence=0.55" \
+  -F "file=@/caminho/imagem_colorida.jpg" \
+  --output saida_grayscale.jpg
+```
+
+## Container
+
+### Docker build/run
+
+```bash
+docker build -t docscan-api .
+docker run --rm -p 8000:8000 docscan-api
+```
+
+### Docker Compose
+
+```bash
+docker compose up --build
+```
 
 ## Testes
 
 ```bash
-pytest -q
+python -m pytest -q
 ```

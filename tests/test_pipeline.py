@@ -11,7 +11,7 @@ import pytest
 from docscan.detect import detect_document_candidate
 from docscan.detect import DocumentCandidate
 from docscan import pipeline as pipeline_module
-from docscan.pipeline import DocumentDetectionError, orient_warped_upright, process_document
+from docscan.pipeline import DocumentDetectionError, orient_warped_upright, process_document, process_document_image
 
 
 def _make_document_like_image(path: Path, strong_perspective: bool = False) -> None:
@@ -62,6 +62,21 @@ def test_pipeline_success_generates_outputs_and_metrics(tmp_path: Path) -> None:
 
     saved_metrics = json.loads(result.metrics_path.read_text(encoding="utf-8"))
     assert saved_metrics["confidence"] == pytest.approx(result.metrics["confidence"])
+
+
+def test_process_document_image_returns_grayscale_crop(tmp_path: Path) -> None:
+    input_image = tmp_path / "input.png"
+    _make_document_like_image(input_image)
+    image = cv2.imread(str(input_image), cv2.IMREAD_COLOR)
+    assert image is not None
+
+    cropped_gray, metrics = process_document_image(image=image, min_confidence=0.55, grayscale=True)
+
+    assert len(cropped_gray.shape) == 2
+    assert cropped_gray.shape[0] > 0
+    assert cropped_gray.shape[1] > 0
+    assert metrics["confidence"] >= 0.55
+    assert metrics["rotation_applied"] in {"none", "cw", "ccw"}
 
 
 def test_pipeline_raises_clear_error_when_document_missing(tmp_path: Path) -> None:
