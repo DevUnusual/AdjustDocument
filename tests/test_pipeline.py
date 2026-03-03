@@ -11,7 +11,7 @@ import pytest
 from docscan.detect import detect_document_candidate
 from docscan.detect import DocumentCandidate
 from docscan import pipeline as pipeline_module
-from docscan.pipeline import DocumentDetectionError, process_document
+from docscan.pipeline import DocumentDetectionError, orient_warped_upright, process_document
 
 
 def _make_document_like_image(path: Path, strong_perspective: bool = False) -> None:
@@ -244,3 +244,57 @@ def test_pipeline_detects_hard_asset_case_img_1547(tmp_path: Path) -> None:
 
     assert result.metrics["confidence"] >= 0.55
     assert len(result.metrics["detected_points"]) == 4
+
+
+def test_orient_warped_upright_keeps_portrait_unchanged() -> None:
+    warped = np.array([[1, 2], [3, 4], [5, 6]], dtype=np.uint8)
+    points = np.array([[10.0, 10.0], [50.0, 10.0], [50.0, 80.0], [10.0, 80.0]], dtype=np.float32)
+
+    oriented, rotation = orient_warped_upright(warped, points)
+
+    assert rotation == "none"
+    assert np.array_equal(oriented, warped)
+
+
+def test_orient_warped_upright_rotates_clockwise_when_left_edge_is_higher() -> None:
+    warped = np.array([[1, 2, 3, 4], [5, 6, 7, 8]], dtype=np.uint8)
+    points = np.array([[10.0, 20.0], [80.0, 40.0], [85.0, 90.0], [12.0, 70.0]], dtype=np.float32)
+
+    oriented, rotation = orient_warped_upright(warped, points)
+
+    expected = np.array([[5, 1], [6, 2], [7, 3], [8, 4]], dtype=np.uint8)
+    assert rotation == "cw"
+    assert np.array_equal(oriented, expected)
+
+
+def test_orient_warped_upright_rotates_counterclockwise_when_right_edge_is_higher() -> None:
+    warped = np.array([[1, 2, 3, 4], [5, 6, 7, 8]], dtype=np.uint8)
+    points = np.array([[10.0, 40.0], [80.0, 20.0], [85.0, 70.0], [12.0, 90.0]], dtype=np.float32)
+
+    oriented, rotation = orient_warped_upright(warped, points)
+
+    expected = np.array([[4, 8], [3, 7], [2, 6], [1, 5]], dtype=np.uint8)
+    assert rotation == "ccw"
+    assert np.array_equal(oriented, expected)
+
+
+def test_pipeline_outputs_portrait_orientation_for_asset_img_1551(tmp_path: Path) -> None:
+    asset_path = Path(__file__).resolve().parents[1] / "asset_test" / "IMG_1551.HEIC"
+    if not asset_path.exists():
+        pytest.skip("asset_test/IMG_1551.HEIC não disponível neste ambiente.")
+
+    out_dir = tmp_path / "out"
+    result = process_document(
+        input_path=asset_path,
+        output_dir=out_dir,
+        prefix="img1551",
+        image_format="jpg",
+        write_metrics_json=False,
+        min_confidence=0.55,
+    )
+
+    warped = cv2.imread(str(result.warped_path), cv2.IMREAD_COLOR)
+    assert warped is not None
+    h, w = warped.shape[:2]
+    assert h >= w
+    assert result.metrics["rotation_applied"] in {"none", "cw", "ccw"}

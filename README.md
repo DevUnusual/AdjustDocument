@@ -44,6 +44,7 @@ A GUI permite:
 - escolher pasta de saída,
 - salvar saídas em `jpg` na GUI (sem seletor manual de formato),
 - converter entrada automaticamente (tentativa `png` e fallback para `jpg` em caso de falha),
+- aplicar rotação automática após a correção de perspectiva para manter o documento em orientação vertical,
 - ampliar a visualização com zoom e rolagem, com `Ajustar a janela` para ver a imagem inteira por padrão,
 - visualizar abas com `Cantos`, `Area de Recorte` e etapas de pre-processamento (`threshold`, `otsu`, `otsu+abertura`, `bordas`, `mascara final`),
 - executar o mesmo pipeline usado na CLI.

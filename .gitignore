@@ -6,3 +6,4 @@ env/
 out/
 .pytest_cache/
 *.egg-info/
+asset_test/*

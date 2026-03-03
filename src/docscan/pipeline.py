@@ -114,6 +114,21 @@ def _select_document_candidate(
     return best_candidate, best_mask_name
 
 
+def orient_warped_upright(warped: np.ndarray, points: np.ndarray) -> tuple[np.ndarray, str]:
+    height, width = warped.shape[:2]
+    if height >= width:
+        return warped, "none"
+
+    tl, tr, br, bl = order_points(points)
+    left_mid_y = float((tl[1] + bl[1]) / 2.0)
+    right_mid_y = float((tr[1] + br[1]) / 2.0)
+
+    if left_mid_y <= right_mid_y:
+        return cv2.rotate(warped, cv2.ROTATE_90_CLOCKWISE), "cw"
+
+    return cv2.rotate(warped, cv2.ROTATE_90_COUNTERCLOCKWISE), "ccw"
+
+
 def process_document(
     *,
     input_path: str | Path,
@@ -151,6 +166,7 @@ def process_document(
 
     points = order_points(candidate.points)
     warped = warp_perspective(original, points)
+    warped, rotation_applied = orient_warped_upright(warped, points)
 
     # The perspective-corrected image is already the document crop.
     cropped = warped.copy()
@@ -169,6 +185,7 @@ def process_document(
         metrics["converted_input_format"] = converted_input_format
     if detection_mask is not None:
         metrics["detection_mask"] = detection_mask
+    metrics["rotation_applied"] = rotation_applied
 
     annotated_path = save_image(
         annotated,
